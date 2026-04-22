@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gmail কেস র‍্যান্ডমাইজার</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #f5f5f5;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }
+    .container { width: 100%; max-width: 600px; }
+    h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; color: #111; }
+    .card {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    label { font-size: 13px; color: #666; display: block; margin-bottom: 6px; }
+    input[type=text], input[type=number] {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #111;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: #888; }
+    .row { display: flex; gap: 12px; align-items: flex-end; }
+    .row > div { flex: 1; }
+    .row > div:last-child { flex: 0 0 130px; }
+    button.gen {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px;
+      background: #f0f0f0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #111;
+      cursor: pointer;
+    }
+    button.gen:hover { background: #e4e4e4; }
+    button.gen:active { transform: scale(0.98); }
+    .counter { font-size: 12px; color: #999; text-align: right; margin-bottom: 8px; }
+    .result-list { display: flex; flex-direction: column; gap: 8px; }
+    .result-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f7f7f7;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: monospace;
+      font-size: 14px;
+      color: #111;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .result-item.removed { opacity: 0; transform: translateX(30px); pointer-events: none; }
+    .cut-btn {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #666;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-left: 10px;
+    }
+    .cut-btn:hover { border-color: #aaa; color: #111; }
+    .cut-btn.done { color: #2e7d32; border-color: #a5d6a7; }
+    .empty { font-size: 13px; color: #aaa; text-align: center; padding: 1.5rem 0; }
+    .copy-all-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px;
+      font-size: 13px;
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      color: #666;
+      cursor: pointer;
+    }
+    .copy-all-btn:hover { color: #111; border-color: #aaa; }
+    .error { font-size: 13px; color: #c62828; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gmail কেস র‍্যান্ডমাইজার</h1>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>জিমেইল ঠিকানা</label>
+          <input type="text" id="emailInput" placeholder="example@gmail.com" />
+          <div class="error" id="errMsg"></div>
+        </div>
+        <div>
+          <label>কতগুলো বানাবো?</label>
+          <input type="number" id="countInput" min="1" max="50" value="5" />
+        </div>
+      </div>
+      <button class="gen" onclick="generate()">র‍্যান্ডমাইজ করো</button>
+    </div>
+
+    <div class="card">
+      <div class="counter" id="counter" style="display:none;"></div>
+      <div class="result-list" id="resultList">
+        <div class="empty">উপরে ইমেইল দিয়ে বাটন চাপো</div>
+      </div>
+      <button class="copy-all-btn" id="copyAllBtn" style="display:none;" onclick="copyAll()">
+        সব কপি করো (সব কাট হয়ে যাবে)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let results = [];
+
+    function copyToClipboard(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.top = '0';
+        ta.style.left = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        return true;
+      } catch(e) {
+        return false;
+      }
+    }
+
+    function updateCounter() {
+      const c = document.getElementById('counter');
+      if (results.length > 0) {
+        c.style.display = 'block';
+        c.textContent = 'বাকি আছে: ' + results.length + 'টি';
+      } else {
+        c.style.display = 'none';
+      }
+    }
+
+    function randomizeCase(str) {
+      return str.split('').map(ch => {
+        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) {
+          return Math.random() > 0.5 ? ch.toUpperCase() : ch.toLowerCase();
+        }
+        return ch;
+      }).join('');
+    }
+
+    function generate() {
+      const raw = document.getElementById('emailInput').value.trim();
+      const errMsg = document.getElementById('errMsg');
+      const count = Math.min(50, Math.max(1, parseInt(document.getElementById('countInput').value) || 5));
+      if (!raw) { errMsg.textContent = 'ইমেইল ঠিকানা দাও'; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) { errMsg.textContent = 'সঠিক ইমেইল ফরম্যাট নয়'; return; }
+      errMsg.textContent = '';
+      const atIdx = raw.indexOf('@');
+      const local = raw.substring(0, atIdx);
+      const domain = raw.substring(atIdx);
+      results = [];
+      for (let i = 0; i < count; i++) {
+        results.push({ id: i, text: randomizeCase(local) + domain });
+      }
+      renderList();
+      updateCounter();
+      document.getElementById('copyAllBtn').style.display = 'block';
+    }
+
+    function renderList() {
+      const list = document.getElementById('resultList');
+      list.innerHTML = '';
+      if (results.length === 0) {
+        list.innerHTML = '<div class="empty">সব কপি হয়ে গেছে!</div>';
+        document.getElementById('copyAllBtn').style.display = 'none';
+        updateCounter();
+        return;
+      }
+      results.forEach(r => {
+        const item = document.createElement('div');
+        item.className = 'result-item';
+        item.id = 'item-' + r.id;
+        const span = document.createElement('span');
+        span.style.wordBreak = 'break-all';
+        span.textContent = r.text;
+        const btn = document.createElement('button');
+        btn.className = 'cut-btn';
+        btn.textContent = 'কাট';
+        btn.onclick = function() { cutSingle(r.id, btn); };
+        item.appendChild(span);
+        item.appendChild(btn);
+        list.appendChild(item);
+      });
+    }
+
+    function cutSingle(id, btn) {
+      const r = results.find(x => x.id === id);
+      if (!r) return;
+      const ok = copyToClipboard(r.text);
+      if (ok) {
+        btn.textContent = 'কপি হয়েছে!';
+        btn.classList.add('done');
+        const item = document.getElementById('item-' + id);
+        if (item) item.classList.add('removed');
+        setTimeout(() => {
+          results = results.filter(x => x.id !== id);
+          renderList();
+          updateCounter();
+        }, 350);
+      } else {
+        btn.textContent = 'আবার চেষ্টা করো';
+      }
+    }
+
+    function copyAll() {
+      if (results.length === 0) return;
+      const allText = results.map(r => r.text).join('\n');
+      const ok = copyToClipboard(allText);
+      if (ok) {
+        const btn = document.getElementById('copyAllBtn');
+        btn.textContent = 'সব কপি হয়েছে!';
+        results = [];
+        setTimeout(() => { renderList(); updateCounter(); }, 400);
+      }
+    }
+
+    document.getElementById('emailInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') generate();
+    });
+  </script>
+</body>
+</html>
